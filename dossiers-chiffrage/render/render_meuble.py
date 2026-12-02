@@ -52,7 +52,7 @@ def parse_args():
 
 # ───────────────────────────── lecture du JSON ─────────────────────────────
 sys.path.insert(0, HERE)
-from spec_loader import spec_from_elements, load_spec, count_raw, non_dessines
+from spec_loader import spec_from_elements, load_spec, count_raw, non_dessines, fond_rects
 import formes as formes_mod
 
 
@@ -561,7 +561,8 @@ def build_furniture(cfg, opt, open_state=False):
             if t == "traverse_basse" and spec.get("_sans_bas"): continue   # sans bas : électroménager posé au sol
             if t == "fond":
                 if spec.get("_sans_fond"): continue
-                B("fond", p["x_left_mm"], p["x_right_mm"], p["y_bottom_mm"], p["y_top_mm"], D - (ep if spec.get("_dos_libre") else 8), D + (0.6 if spec.get("_dos_libre") else 0), "v", fond_mat)
+                for xa_, xb_, ya_, yb_ in fond_rects(p):   # fond plein, ou découpé autour des zones ouvertes (équipe)
+                    B("fond", xa_, xb_, ya_, yb_, D - (ep if spec.get("_dos_libre") else 8), D + (0.6 if spec.get("_dos_libre") else 0), "v", fond_mat)
             elif t.startswith("joue"):
                 B(t, p["x_left_mm"], p["x_right_mm"], p["y_bottom_mm"], p["y_top_mm"], 0, D, "v")
             else:

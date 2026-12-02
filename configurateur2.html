@@ -33,6 +33,8 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=Archivo:wght@700;800;900&family=Poppins:wght@300;400;600;800;900&display=swap" rel="stylesheet">
 <style>
+.seo-h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{
   --bg:#FFFAF0;--panel:#FFFFFF;--panel2:#F0EBE0;--border:rgba(26,26,26,.12);
@@ -645,6 +647,7 @@ textarea.cfg-field{resize:vertical;min-height:72px}
 </script>
 </head>
 <body>
+<h1 class="seo-h1">Configurateur de mobilier sur-mesure en 3D : bibliothèque, dressing, meuble TV, salle de bain</h1>
 <!-- Google Tag Manager (noscript) -->
 <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-T76V743S"
 height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
@@ -1265,14 +1268,14 @@ window.addEventListener('scroll', function(){
     <span class="intro-section-eyebrow">Nos réalisations</span>
     <div class="intro-section-title">Des meubles pensés pour <strong>chaque pièce</strong> de votre intérieur.</div>
     <div class="intro-showcase" style="margin-bottom:18px">
-      <img src="img/projets/kitchen-touch_01.jpg" alt="Cuisine sur mesure Kitchen Touch">
-      <img src="img/projets/cuisine-busca_01.jpg" alt="Cuisine sur mesure Busca">
+      <img src="img/projets/kitchen-touch_01.jpg" alt="Cuisine sur mesure Kitchen Touch" loading="lazy" decoding="async">
+      <img src="img/projets/cuisine-busca_01.jpg" alt="Cuisine sur mesure Busca" loading="lazy" decoding="async">
     </div>
     <div class="intro-gallery">
-      <img src="img/projets/sdb-busca_01.jpg" alt="Salle de bain sur mesure Busca">
-      <img src="img/projets/mur-dressing_01.jpg" alt="Dressing sur mesure">
-      <img src="img/projets/cuisine-hausmannien_01.jpg" alt="Cuisine sur mesure style haussmannien">
-      <img src="img/projets/chambre-enfant_01.jpg" alt="Chambre enfant sur mesure">
+      <img src="img/projets/sdb-busca_01.jpg" alt="Salle de bain sur mesure Busca" loading="lazy" decoding="async">
+      <img src="img/projets/mur-dressing_01.jpg" alt="Dressing sur mesure" loading="lazy" decoding="async">
+      <img src="img/projets/cuisine-hausmannien_01.jpg" alt="Cuisine sur mesure style haussmannien" loading="lazy" decoding="async">
+      <img src="img/projets/chambre-enfant_01.jpg" alt="Chambre enfant sur mesure" loading="lazy" decoding="async">
     </div>
     <div class="intro-section-cta">Voir tous nos projets <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
   </div>
@@ -1548,7 +1551,7 @@ var renderer = new THREE.WebGLRenderer({canvas:cvs,antialias:true,preserveDrawin
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputEncoding=THREE.sRGBEncoding;
-renderer.toneMapping=THREE.LinearToneMapping; renderer.toneMappingExposure=1.0;
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.12;
 
 var scene=new THREE.Scene();
 scene.background=new THREE.Color(0x141210);
@@ -1557,7 +1560,7 @@ scene.fog=new THREE.FogExp2(0x141210,0.045);
 var camera=new THREE.PerspectiveCamera(42,1,0.01,30);
 camera.position.set(-0.4,0.9,1.6); camera.lookAt(0,0.25,0);
 
-scene.add(new THREE.HemisphereLight(0xffffff,0x707070,0.32));
+scene.add(new THREE.HemisphereLight(0xfff6ea,0x8a8378,0.52));
 var sun=new THREE.DirectionalLight(0xffffff,0.60);
 sun.position.set(3,6,3); sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);
@@ -1565,7 +1568,7 @@ sun.shadow.camera.left=-2; sun.shadow.camera.right=2;
 sun.shadow.camera.top=2;  sun.shadow.camera.bottom=-2;
 sun.shadow.camera.far=20; sun.shadow.bias=-0.0003;
 scene.add(sun);
-var dl2=new THREE.DirectionalLight(0xffffff,0.15); dl2.position.set(-3,3,4); scene.add(dl2);
+var dl2=new THREE.DirectionalLight(0xffffff,0.30); dl2.position.set(-3,3,4); scene.add(dl2);   // lumière de face douce : éclaire l'intérieur des niches
 var dl3=new THREE.DirectionalLight(0xffffff,0.10); dl3.position.set(3,2,4); scene.add(dl3);
 var dlBack=new THREE.DirectionalLight(0xffffff,0); dlBack.position.set(-2,3,-5); scene.add(dlBack);   // éclaire le dos quand le meuble n'est pas collé au mur
 
@@ -1830,6 +1833,28 @@ function _utileHtml(r){
   if(w<=0||h<=0) return '';
   return '<div style="font-size:11px;color:var(--text2);margin:-2px 0 6px">Utile à l\'intérieur : '+fm(w)+' × '+fm(h)+' cm (panneaux de '+fm(e)+' cm compris dans les cotes)</div>';
 }
+// Fond ouvert par zone (équipe) : éléments {type:'sans_fond',key:'bas_gauche_haut_droite'} (cm intérieurs, comme une porte). Le fond est retiré entre étagères et intercalaires.
+// Retourne les trous en mètres, repère du fond : x centré, y depuis le bas. Côté étagère/intercalaire : le fond reste derrière l'épaisseur du panneau.
+function _fondTrous(els,W,H,ep){
+  var out=[], h=ep/2, iW=(W-2*ep)*100, iH=(H-2*ep)*100;
+  (els||[]).forEach(function(el){
+    if(!el||el.type!=='sans_fond'||!el.key) return;
+    var k=String(el.key).split('_').map(Number); if(k.length<4||k.some(function(n){return isNaN(n);})) return;
+    var x0=-W/2+ep+k[1]/100+(k[1]>0.5?h:0), x1=-W/2+ep+k[3]/100-(k[3]<iW-0.5?h:0);
+    var y0=ep+k[0]/100+(k[0]>0.5?h:0),      y1=ep+k[2]/100-(k[2]<iH-0.5?h:0);
+    if(x1-x0>0.01&&y1-y0>0.01) out.push({x0:x0,x1:x1,y0:y0,y1:y1});
+  });
+  return out;
+}
+// Ajoute le fond au groupe : plein, ou percé des zones ouvertes. cz = centre du fond en profondeur.
+function _addFond(parent,W,H,bt,cz,mat,els,ep,boxFn){
+  var holes=_fondTrous(els,W,H,ep), m;
+  if(!holes.length){ m=boxFn(W,H,bt,mat); m.position.set(0,H/2,cz); parent.add(m); return m; }
+  var sh=new THREE.Shape(); sh.moveTo(-W/2,0); sh.lineTo(W/2,0); sh.lineTo(W/2,H); sh.lineTo(-W/2,H); sh.lineTo(-W/2,0);
+  holes.forEach(function(r){ var pa=new THREE.Path(); pa.moveTo(r.x0,r.y0); pa.lineTo(r.x0,r.y1); pa.lineTo(r.x1,r.y1); pa.lineTo(r.x1,r.y0); pa.lineTo(r.x0,r.y0); sh.holes.push(pa); });
+  m=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:bt,bevelEnabled:false}),mat); m.castShadow=true; m.receiveShadow=true;
+  m.position.set(0,0,cz-bt/2); parent.add(m); return m;
+}
 function _fondHtml(r){
   var sans=_sansFondOf(_recAt(r.side,r.idx,r.k));
   return '<div class="dim-row"><span class="dim-lbl" style="color:var(--accent)">Fond du caisson</span><label style="display:flex;align-items:center;gap:6px;font:600 12px DM Sans,sans-serif"><input type="checkbox"'+(sans?'':' checked')+' onchange="setFond(\''+r.side+'\','+r.idx+','+r.k+',this.checked)"> avec fond</label></div>';
@@ -2025,7 +2050,7 @@ function buildCaisson(){
   if(!hasAngle){ var cd=boxBimat(ep,CH,CP,1); cd.position.set(CL/2-ep/2,CH/2,0); caissonGrp.add(cd); }
   var dt=boxBimat(iW,ep,CP,3); dt.position.set(0,CH-ep/2,0); caissonGrp.add(dt);
   if(!_sbM){ var db=boxBimat(iW,ep,CP,2); db.position.set(0,ep/2,0); caissonGrp.add(db); }
-  if(!_sfM){ var _bt=_libreOn()?ep+0.001:0.008, fd=box(CL,CH,_bt,_libreOn()?matCais:matFond); fd.position.set(0,CH/2,-CP/2+_bt/2-(_libreOn()?0.001:0)); caissonGrp.add(fd); }   // meuble non collé au mur : le dos se voit, joue arrière pleine épaisseur dans la matière du meuble
+  if(!_sfM){ var _bt=_libreOn()?ep+0.001:0.008; _addFond(caissonGrp,CL,CH,_bt,-CP/2+_bt/2-(_libreOn()?0.001:0),_libreOn()?matCais:matFond,caissonElements,ep,box); }   // meuble non collé au mur : le dos se voit, joue arrière pleine épaisseur dans la matière du meuble
   if(!_sbM) _addPieds(caissonGrp,CL,CP,_piedsOf('M'));
   }
 
@@ -2501,7 +2526,7 @@ function buildTVExtraCaissons(box,matCais,matFond,matElem,matFacade,matTirInt,ma
     var jd=box(ep2,H,CP,matCais); jd.position.set( W/2-ep2/2,H/2,0); g.add(jd);
     var tt=box(iWc,ep2,CP,matCais); tt.position.set(0,H-ep2/2,0); g.add(tt);
     if(!_sbX){ var bb=box(iWc,ep2,CP,matCais); bb.position.set(0,ep2/2,0); g.add(bb); }
-    if(!_sfX){ var _bt=_libreOn()?ep2+0.001:0.008, fd=box(W,H,_bt,_libreOn()?matCais:matFond); fd.position.set(0,H/2,-CP/2+_bt/2-(_libreOn()?0.001:0)); g.add(fd); }
+    if(!_sfX){ var _bt=_libreOn()?ep2+0.001:0.008; _addFond(g,W,H,_bt,-CP/2+_bt/2-(_libreOn()?0.001:0),_libreOn()?matCais:matFond,d.isTop?tvTopElems:d.record.elems,ep2,box); }
     if(!d.isTop&&!_csb&&!(d.py>0.001)&&!d.record.stack) _addPieds(g,W,CP,_piedsOf(d.record));
     }
 
@@ -3251,7 +3276,7 @@ function _rebuildEditBar(){
   }
   if(_isAdminMode()){
     var _bt=btns.querySelector('[data-ctype="tiroir"]');
-    if(_bt) _bt.insertAdjacentHTML('afterend',cBtn('tiroir_enc',false,svgTiroir,'Tiroir encastré','Tiroir derrière une porte : on pose la porte par-dessus (équipe)')+cBtn('appareil',false,svgTiroir,'Appareil','Frigo, four… : remplit la zone entre étagères et intercalaires, on peut poser une porte par-dessus (équipe)'));
+    if(_bt) _bt.insertAdjacentHTML('afterend',cBtn('tiroir_enc',false,svgTiroir,'Tiroir encastré','Tiroir derrière une porte : on pose la porte par-dessus (équipe)')+cBtn('appareil',false,svgTiroir,'Appareil','Frigo, four… : remplit la zone entre étagères et intercalaires, on peut poser une porte par-dessus (équipe)')+cBtn('sans_fond',false,svgPorte,'Fond ouvert','Retire le fond dans la zone entre étagères et intercalaires : un clic pour retirer, un autre pour remettre (équipe)'));
     btns.insertAdjacentHTML('beforeend','<div style="grid-column:1/-1;display:flex;align-items:center;gap:6px;margin-top:4px;font-size:11px;color:var(--text2)">Appareil (équipe) : <select onchange="appareilKind=this.value" style="padding:5px 8px;border:1.5px solid var(--border);border-radius:8px;background:var(--bg);font:600 12px DM Sans,sans-serif;color:var(--text)">'+Object.keys(APPAREILS).map(function(k){ return '<option value="'+k+'"'+(k===appareilKind?' selected':'')+'>'+APPAREILS[k].n+'</option>'; }).join('')+'</select></div>');
   }
   // Équipe : choix du nombre de portes posées d'un clic (auto = coupe en deux au-delà de 60 cm)
@@ -3484,7 +3509,7 @@ function updateCaissonGhost(e){
     var bay2=getBay(hit.x_cm,hit.y_cm);
     if(comp2.height_cm<1||bay2.width_cm<1){clearCaissonGhost();return;}
     occupied=!!getFacadeFor(comp2,bay2);
-    if(caissonType==='appareil'){ var _kg=mkKey(comp2,bay2); occupied=els.some(function(el){ return el.type==='appareil'&&el.key===_kg; }); }
+    if(caissonType==='appareil'||caissonType==='sans_fond'){ var _kg=mkKey(comp2,bay2); occupied=els.some(function(el){ return el.type===caissonType&&el.key===_kg; }); }
     var w2=bay2.width_cm/100, h2=comp2.height_cm/100;
     gW=w2-0.003; gH=h2-0.003;
     gX=bay2.centerX; gY=comp2.centerY;
@@ -3646,6 +3671,13 @@ function placeOrRemoveCaisson(e, skipUndo){
     } else {
       setActiveEls(els);
     }
+  } else if(caissonType==='sans_fond'){
+    if(!_isAdminMode()) return true;
+    var compF=getCompartment(hit.y_cm,hit.x_cm), bayF=getBay(hit.x_cm,hit.y_cm);
+    if(compF.height_cm<1||bayF.width_cm<1) return true;
+    var kF=mkKey(compF,bayF), iF=els.findIndex(function(el){ return el.type==='sans_fond'&&el.key===kF; });
+    if(iF>=0) els.splice(iF,1); else els.push({type:'sans_fond',key:kF});
+    setActiveEls(els);
   } else if(caissonType==='appareil'){
     var compA=getCompartment(hit.y_cm,hit.x_cm), bayA=getBay(hit.x_cm,hit.y_cm);
     if(compA.height_cm<1||bayA.width_cm<1) return true;
@@ -4011,6 +4043,7 @@ function updateElementsList(){
       else if(el.type==='porte'){ name=el.fixe?'Façade fixe':'Porte'; sub=el.key?el.key.replace(/_/g,' '):''; }
       else if(el.type==='tiroir'){ name=el.enc?'Tiroir encastré':'Tiroir'; sub=el.key?el.key.replace(/_/g,' '):''; }
       else if(el.type==='appareil'){ name=(APPAREILS[el.kind]||APPAREILS.autre).n; sub=el.key?el.key.replace(/_/g,' '):''; }
+      else if(el.type==='sans_fond'){ name='Fond ouvert'; sub=el.key?el.key.replace(/_/g,' '):''; }
       else { name=el.type; }
       var hingeBtn='', hingeAlert='';
       if(el.type==='porte'&&!el.fixe){
@@ -4998,7 +5031,7 @@ function _buildPlanTv(matElem,CP){
 }
 function _planTvSync(){
   var blk=document.getElementById('blk-plan-tv'); if(!blk) return;
-  blk.style.display=(currentFT==='sdb'||isSDBMode)?'none':'';
+  blk.style.display=(currentFT==='sdb'||isSDBMode||!_isAdminMode())?'none':'';   // réservé à l'équipe (?admin_projet=…)
   var c=document.getElementById('chk-plan-tv'); if(c) c.checked=!!S.ptOn;
   var o=document.getElementById('plan-tv-opts'); if(o) o.style.display=S.ptOn?'':'none';
   var dl=document.getElementById('chk-dos-libre'); if(dl) dl.checked=!!S.dosLibre;
@@ -5784,7 +5817,7 @@ function buildRecap4(){
       renderer.render(scene,camera);
       var thumbSrc=renderer.domElement.toDataURL('image/jpeg',0.85);
       var wrap=document.getElementById('recap4-thumb-wrap');
-      if(wrap) wrap.innerHTML='<img src="'+thumbSrc+'" class="recap-thumb" alt="Aperçu du meuble"/>';
+      if(wrap) wrap.innerHTML='<img src="'+thumbSrc+'" class="recap-thumb" alt="Aperçu du meuble" loading="lazy" decoding="async"/>';
     });
   });
 }
@@ -5826,6 +5859,9 @@ function buildTechSpec(els, CL, CH, CP, sansFond, sansBas){
     {type:'fond',          x_left_mm:0,            x_right_mm:CL_mm,       y_bottom_mm:0,        y_top_mm:CH_mm,       thickness_mm:8,     depth_mm:8}
   ];
 
+  // fond ouvert par zone (équipe) : trous en mm, repère du caisson (x depuis la gauche, y depuis le bas)
+  var _trous=_fondTrous(els,CL,CH,ep).map(function(r){ return {x_min:Math.round((r.x0+CL/2)*1000), x_max:Math.round((r.x1+CL/2)*1000), y_min:Math.round(r.y0*1000), y_max:Math.round(r.y1*1000)}; });
+  if(_trous.length) structural.forEach(function(p){ if(p.type==='fond') p.trous_mm=_trous; });
   if(sansBas) structural=structural.filter(function(p){return p.type!=='traverse_basse';});   // caisson sans bas : électroménager posé au sol (équipe)
   if(sansFond) structural=structural.filter(function(p){return p.type!=='fond';});   // caisson ouvert à l'arrière (équipe)
 
@@ -6066,7 +6102,15 @@ function computeDevisQuantities(techSpec, matLabel){
   // Structurel : joues, traverses, fond — tous comptés dans le même matériau (le fond n'a pas de chant)
   (techSpec.structural_panels||[]).forEach(function(p){
     var w = p.x_right_mm-p.x_left_mm, h = p.y_top_mm-p.y_bottom_mm;
-    if(p.type==='fond'){ addPanel(q.panels_caisson_m2, STRUCT_MAT, w, h, 'fond', null, 'caisson'); return; }
+    if(p.type==='fond'){
+      addPanel(q.panels_caisson_m2, STRUCT_MAT, w, h, 'fond', null, 'caisson');
+      if(p.trous_mm&&p.trous_mm.length){   // zones ouvertes : on ne compte que la surface restante
+        var _m2=p.trous_mm.reduce(function(a,t){ return a+(t.x_max-t.x_min)*(t.y_max-t.y_min)/1e6; },0);
+        q.panels_caisson_m2[STRUCT_MAT]=Math.max(0,(q.panels_caisson_m2[STRUCT_MAT]||0)-_m2);
+        q.pieces[q.pieces.length-1].trous_m2=Math.round(_m2*1000)/1000;
+      }
+      return;
+    }
     // surface réelle du panneau : joue = profondeur × hauteur ; traverse = largeur × profondeur (l'épaisseur n'entre pas dans la surface)
     var isJoue = (p.type === 'joue_gauche' || p.type === 'joue_droite');
     addPanel(q.panels_caisson_m2, STRUCT_MAT, isJoue ? CP_mm : w, isJoue ? h : CP_mm, p.type, null, 'caisson');

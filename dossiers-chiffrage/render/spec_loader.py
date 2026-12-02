@@ -68,6 +68,49 @@ def dedupe_rects(items):
     return out
 
 
+def fond_trous(W, H, ep, elements):
+    """Zones où le fond est retiré (équipe) : éléments {type: 'sans_fond', key: 'bas_gauche_haut_droite'} en cm intérieurs.
+    Retourne des rectangles en mm dans le repère du caisson (x depuis la gauche, y depuis le bas). Côté étagère ou intercalaire,
+    le fond reste derrière l'épaisseur du panneau (demi-épaisseur retirée de chaque côté)."""
+    out = []
+    iW, iH = (W - 2 * ep) / 10.0, (H - 2 * ep) / 10.0
+    for e in elements or []:
+        if e.get("type") != "sans_fond" or not e.get("key"): continue
+        try: k = [float(v) for v in str(e["key"]).split("_")]
+        except ValueError: continue
+        if len(k) < 4: continue
+        x0 = ep + k[1] * 10 + (ep / 2 if k[1] > 0.5 else 0); x1 = ep + k[3] * 10 - (ep / 2 if k[3] < iW - 0.5 else 0)
+        y0 = ep + k[0] * 10 + (ep / 2 if k[0] > 0.5 else 0); y1 = ep + k[2] * 10 - (ep / 2 if k[2] < iH - 0.5 else 0)
+        if x1 - x0 > 5 and y1 - y0 > 5: out.append({"x_min": round(x0), "x_max": round(x1), "y_min": round(y0), "y_max": round(y1)})
+    return out
+
+
+def fond_rects(p):
+    """Découpe le fond (x_left..x_right, y_bottom..y_top) en rectangles pleins autour de ses trous_mm."""
+    x0, x1, y0, y1 = p["x_left_mm"], p["x_right_mm"], p["y_bottom_mm"], p["y_top_mm"]
+    tr = p.get("trous_mm") or []
+    if not tr: return [(x0, x1, y0, y1)]
+    cl = lambda v, a, b: min(max(v, a), b)
+    xs = sorted({x0, x1} | {cl(t["x_min"], x0, x1) for t in tr} | {cl(t["x_max"], x0, x1) for t in tr})
+    ys = sorted({y0, y1} | {cl(t["y_min"], y0, y1) for t in tr} | {cl(t["y_max"], y0, y1) for t in tr})
+    rows = []
+    for j in range(len(ys) - 1):
+        cy = (ys[j] + ys[j + 1]) / 2; runs = []
+        for i in range(len(xs) - 1):
+            cx = (xs[i] + xs[i + 1]) / 2
+            if any(t["x_min"] < cx < t["x_max"] and t["y_min"] < cy < t["y_max"] for t in tr): continue
+            if runs and runs[-1][1] == xs[i]: runs[-1][1] = xs[i + 1]
+            else: runs.append([xs[i], xs[i + 1]])
+        rows.append((ys[j], ys[j + 1], runs))
+    out = []   # fusion verticale des bandes identiques : moins de jointures visibles
+    for ya, yb, runs in rows:
+        for xa, xb in runs:
+            for r in out:
+                if r[0] == xa and r[1] == xb and r[3] == ya: r[3] = yb; break
+            else: out.append([xa, xb, ya, yb])
+    return [tuple(r) for r in out]
+
+
 def spec_from_elements(W, H, D, ep, elements):
     """Équivalent Python de buildTechSpec() du configurateur, pour un caisson latéral (dimensions en mm,
     éléments en cm dans le repère intérieur : y_cm / x_cm depuis l'angle intérieur bas-gauche)."""
@@ -81,6 +124,10 @@ def spec_from_elements(W, H, D, ep, elements):
               {"type": "traverse_basse", "x_left_mm": ep, "x_right_mm": W - ep, "y_bottom_mm": 0, "y_top_mm": ep},
               {"type": "fond", "x_left_mm": 0, "x_right_mm": W, "y_bottom_mm": 0, "y_top_mm": H}],
           "separators": [], "shelves": [], "bars": [], "doors": [], "drawers": [], "appareils": []}
+    _tr = fond_trous(W, H, ep, elements)
+    if _tr:
+        for _p in sp["structural_panels"]:
+            if _p["type"] == "fond": _p["trous_mm"] = _tr
     shelves_cm = [e for e in elements if e.get("type") == "shelf"]
     for e in elements:
         t = e.get("type")
