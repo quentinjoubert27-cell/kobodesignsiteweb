@@ -193,6 +193,8 @@ def load_spec(path):
     # caissons empilés (niveau > 0) : posés sur leur colonne, à la hauteur y_cm ; les autres sont des colonnes côte à côte
     spec["_oy_mm"] = round(float((cfg.get("meuble") or {}).get("y_start_cm") or 0) * 10)   # caisson principal suspendu
     if (cfg.get("meuble") or {}).get("sans_fond"): spec["_sans_fond"] = True   # caisson ouvert à l'arrière (équipe)
+    _m_ = cfg.get("meuble") or {}
+    if (_m_.get("Pg_cm") or 0) > 0 and (_m_.get("Pd_cm") or 0) > 0: spec["_pl_mm"] = round(_m_["Pg_cm"] * 10); spec["_pr_mm"] = round(_m_["Pd_cm"] * 10)   # deux profondeurs : fond en biais (équipe)
     spec["_pieds_mm"] = round(float((cfg.get("meuble") or {}).get("pieds_cm") or 0) * 10)   # pieds propres à ce caisson (0 = au sol)
     if (cfg.get("meuble") or {}).get("sans_bas"): spec["_sans_bas"] = True   # caisson sans traverse basse (électroménager au sol)
     if (cfg.get("meuble") or {}).get("bout"): spec["_bout"] = cfg["meuble"]["bout"]   # bout arrondi (réservé à l'équipe)
@@ -215,6 +217,7 @@ def load_spec(path):
         sp0["_oy_mm"] = round(float(r.get("y_cm") or 0) * 10)
         sp0["_pieds_mm"] = 0 if r.get("y_cm") else round(float(r.get("pieds_cm") or 0) * 10)
         if r.get("sans_fond"): sp0["_sans_fond"] = True
+        if (r.get("Pg_cm") or 0) > 0 and (r.get("Pd_cm") or 0) > 0: sp0["_pl_mm"] = round(r["Pg_cm"] * 10); sp0["_pr_mm"] = round(r["Pd_cm"] * 10)
         if r.get("sans_bas"): sp0["_sans_bas"] = True
         if r.get("bout"): sp0["_bout"] = r["bout"]
         if r.get("niche"): sp0["_niche"] = r["niche"]
@@ -230,6 +233,7 @@ def load_spec(path):
         sp0["_oy_mm"] = round(float(r.get("y_cm") or 0) * 10)
         sp0["_pieds_mm"] = 0 if r.get("y_cm") else round(float(r.get("pieds_cm") or 0) * 10)
         if r.get("sans_fond"): sp0["_sans_fond"] = True
+        if (r.get("Pg_cm") or 0) > 0 and (r.get("Pd_cm") or 0) > 0: sp0["_pl_mm"] = round(r["Pg_cm"] * 10); sp0["_pr_mm"] = round(r["Pd_cm"] * 10)
         if r.get("sans_bas"): sp0["_sans_bas"] = True
         if r.get("bout"): sp0["_bout"] = r["bout"]
         if r.get("niche"): sp0["_niche"] = r["niche"]

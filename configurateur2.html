@@ -958,6 +958,18 @@ window.addEventListener('scroll', function(){
             </div>
             <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:10px 0 6px;cursor:pointer"><input type="checkbox" id="chk-dos-libre" onchange="setPlanTv('dos',this.checked)"> Meuble non collé au mur du fond (joue arrière, plan qui peut dépasser derrière, vue à 360°)</label>
           </div>
+          <div id="blk-biais" style="display:none">
+            <div class="sec" style="margin-top:18px">Mur de biais (équipe)</div>
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:6px;cursor:pointer"><input type="checkbox" id="chk-faces-al" onchange="setFacesAl(this.checked)"> Façades alignées : le fond de chaque caisson suit le mur</label>
+            <div id="biais-opts" style="display:none;margin:4px 0 10px;padding:10px 12px;background:var(--bg2);border:1px solid var(--border);border-radius:10px;font-size:12px;color:var(--text2)">
+              <div style="display:grid;grid-template-columns:1fr 84px;gap:6px 10px;align-items:center">
+                <span>Profondeur du mur à gauche (cm)</span><input type="number" id="bi-g" min="20" max="120" step="0.1" style="padding:5px 6px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:inherit">
+                <span>Profondeur du mur à droite (cm)</span><input type="number" id="bi-d" min="20" max="120" step="0.1" style="padding:5px 6px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:inherit">
+              </div>
+              <button class="reset-btn" style="margin-top:8px" onclick="repartirBiais()">Répartir sur les caissons</button>
+              <div style="margin-top:6px;line-height:1.4">Chaque caisson reçoit deux profondeurs (à gauche et à droite) : son fond suit le mur. Vous pouvez ensuite corriger une profondeur à la main, caisson par caisson. Les façades restent sur une même ligne.</div>
+            </div>
+          </div>
           <div class="angle-only" style="display:none">
             <div class="sec" style="margin-top:18px">Caisson d'angle</div>
             <button class="reset-btn" id="btn-angle" onclick="toggleAngle()">+ Ajouter un angle</button>
@@ -1410,7 +1422,7 @@ var S = {
   // Plan
   L:1.40, P:0.55, Ep:0.04, matPlan:0,
   depassG:0.10, depassD:0.10, // dépassement gauche/droite (m)
-  ptOn:false, ptMat:null, ptEp:3.8, ptG:0, ptD:0, ptAv:2, ptAr:0, dosLibre:false,   // plan de travail sur le meuble (hors salle de bain) ; meuble non collé au mur du fond
+  ptOn:false, ptMat:null, ptEp:3.8, ptG:0, ptD:0, ptAv:2, ptAr:0, dosLibre:false, facesAl:false, PlM:0, PrM:0,   // plan de travail sur le meuble (hors salle de bain) ; meuble non collé au mur du fond
   murG:false, murD:false,     // meuble collé à un mur à gauche / à droite
   // Vasque
   vx:0, vz:0, vx2:0, vz2:0, nbVasques:1,
@@ -1849,11 +1861,11 @@ function _fondTrous(els,W,H,ep){
 // Ajoute le fond au groupe : plein, ou percé des zones ouvertes. cz = centre du fond en profondeur.
 function _addFond(parent,W,H,bt,cz,mat,els,ep,boxFn){
   var holes=_fondTrous(els,W,H,ep), m;
-  if(!holes.length){ m=boxFn(W,H,bt,mat); m.position.set(0,H/2,cz); parent.add(m); return m; }
+  if(!holes.length){ m=boxFn(W,H,bt,mat); m.position.set(0,H/2,cz); m.userData.isFond=true; parent.add(m); return m; }
   var sh=new THREE.Shape(); sh.moveTo(-W/2,0); sh.lineTo(W/2,0); sh.lineTo(W/2,H); sh.lineTo(-W/2,H); sh.lineTo(-W/2,0);
   holes.forEach(function(r){ var pa=new THREE.Path(); pa.moveTo(r.x0,r.y0); pa.lineTo(r.x0,r.y1); pa.lineTo(r.x1,r.y1); pa.lineTo(r.x1,r.y0); pa.lineTo(r.x0,r.y0); sh.holes.push(pa); });
   m=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:bt,bevelEnabled:false}),mat); m.castShadow=true; m.receiveShadow=true;
-  m.position.set(0,0,cz-bt/2); parent.add(m); return m;
+  m.position.set(0,0,cz-bt/2); m.userData.isFond=true; parent.add(m); return m;
 }
 function _fondHtml(r){
   var sans=_sansFondOf(_recAt(r.side,r.idx,r.k));
@@ -2298,6 +2310,7 @@ function buildCaisson(){
       caissonGrp.add(disc);
     });
   }
+  { var _bM=_biaisCtx('M'); if(_bM&&!hasAngle&&currentFT!=='sdb') _applyBiais(caissonGrp,CL,CP,_bM.l/100,_bM.r/100); }   // deux profondeurs (équipe)
   // ── Caissons TV extra (gauche=3, droite=4, dessus=5) — construits après ──
   if(MULTI()) buildTVExtraCaissons(box, matCais, matFond, matElem, matFacade, matTirInt, CL, CH, CP, ep);
   _buildTablettes(matElem, CP, ep);
@@ -2512,7 +2525,7 @@ function buildTVExtraCaissons(box,matCais,matFond,matElem,matFacade,matTirInt,ma
     var fz=CP/2-0.001;
 
     var _csb=(d.isTop||!d.record)?false:_colSansBas(d.record), _dp=d.isTop?0:((_colPieds(d.record)-_colPieds('M'))/100);   // décalage dû aux pieds : une colonne sans bas redescend au sol
-    var g=new THREE.Group(); g.position.set(d.px,d.py+_dp,(CP-CPmain)/2);
+    var g=new THREE.Group(); g.position.set(d.px,d.py+_dp,(S.facesAl&&currentFT!=='sdb'?(CPmain-CP)/2:(CP-CPmain)/2));   // façades alignées : le devant reste sur une ligne, le fond suit le mur
     if(d.isTop) tvTopGrp=g; else d.record.grp=g;
 
     // ── Structure ──
@@ -2640,6 +2653,7 @@ function buildTVExtraCaissons(box,matCais,matFond,matElem,matFacade,matTirInt,ma
     var gg=new THREE.Group(); gg.renderOrder=4; g.add(gg);
     if(d.isTop) tvTopGuides=gg; else d.record.guides=gg;
 
+    if(!d.isTop){ var _bX=_biaisCtx(d.record); if(_bX) _applyBiais(g,W,CP,_bX.l/100,_bX.r/100); }   // deux profondeurs (équipe)
     caissonGrp.add(g);
   });
 }
@@ -4548,13 +4562,15 @@ function renderCaissonWidths(){
         html+='<div style="'+box+'"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><span style="font-size:10px;font-weight:700;color:var(--text2)">'+ttl+'</span>'+rmBtn(r)+'</div>'
           +'<div class="dim-row"><span class="dim-lbl">Longueur</span>'+f(r,'W',CAISSON_MAX_CM)+'</div><div class="dim-row"><span class="dim-lbl">Hauteur</span>'+f(r,'H',Hmax)+'</div><div class="dim-row"><span class="dim-lbl">Profondeur</span>'+f(r,'P',120)+'</div></div>';
       } else {
+        var _bi=(r.k===0&&_isAdminMode())?_biaisOf(_recAt(r.side,r.idx,0)):null;
         html+='<div class="sec" style="margin-top:'+(n>1?18:4)+'px;display:flex;justify-content:space-between;align-items:center"><span>'+ttl+'</span>'+rmBtn(r)+'</div>'
           +'<div class="dim-row"><span class="dim-lbl">Longueur</span>'+f(r,'W',CAISSON_MAX_CM)+'</div>'
           +(r.k>0?_alignHtml(r):'')
           +'<div class="dim-row"><span class="dim-lbl">Hauteur</span>'+f(r,'H',Hmax)+'</div>'
           +_utileHtml(r)
           +_piedsColHtml(r)
-          +'<div class="dim-row"><span class="dim-lbl">Profondeur'+(r.k>0&&c.levP&&c.levP[r.k]&&c.levP[r.k]!==c.P?' <span style="font-weight:400;color:var(--text2)">(propre)</span>':'')+'</span>'+(r.k>0?gf('setLevelP(\''+c.side+'\','+c.idx+','+r.k+',',(c.levP&&c.levP[r.k])||c.P,20,120):f(r,'P',120))+'</div>'
+          +'<div class="dim-row"><span class="dim-lbl">Profondeur'+(_bi?' à gauche':'')+(r.k>0&&c.levP&&c.levP[r.k]&&c.levP[r.k]!==c.P?' <span style="font-weight:400;color:var(--text2)">(propre)</span>':'')+'</span>'+(r.k>0?gf('setLevelP(\''+c.side+'\','+c.idx+','+r.k+',',(c.levP&&c.levP[r.k])||c.P,20,120):(_bi?gf('setBiais(\''+c.side+'\','+c.idx+',\'l\',',_bi.l,20,120):f(r,'P',120)))+'</div>'
+          +(_bi?'<div class="dim-row"><span class="dim-lbl">Profondeur à droite</span>'+gf('setBiais(\''+c.side+'\','+c.idx+',\'r\',',_bi.r,20,120)+'</div><div style="text-align:right;margin:-2px 0 6px"><a href="#" onclick="stopBiais(\''+c.side+'\','+c.idx+');return false" style="font-size:11px;color:var(--accent);text-decoration:underline">Retirer le biais (une seule profondeur)</a></div>':((_isAdminMode()&&r.k===0&&currentFT!=='sdb')?'<div style="text-align:right;margin:-2px 0 6px"><a href="#" onclick="startBiais(\''+c.side+'\','+c.idx+');return false" style="font-size:11px;color:var(--accent);text-decoration:underline">+ Deux profondeurs (mur de biais)</a></div>':''))
           +(_isAdminMode()?_boutHtml(r)+_archeHtml(r)+_nicheHtml(r)+_penteHtml(r)+_fondHtml(r)+_basHtml(r)+_baseYHtml(r):'');
       }
     });
@@ -5035,11 +5051,70 @@ function _planTvSync(){
   var c=document.getElementById('chk-plan-tv'); if(c) c.checked=!!S.ptOn;
   var o=document.getElementById('plan-tv-opts'); if(o) o.style.display=S.ptOn?'':'none';
   var dl=document.getElementById('chk-dos-libre'); if(dl) dl.checked=!!S.dosLibre;
+  var bb=document.getElementById('blk-biais'); if(bb){ bb.style.display=(currentFT==='sdb'||isSDBMode||!_isAdminMode())?'none':''; var cf=document.getElementById('chk-faces-al'); if(cf) cf.checked=!!S.facesAl; var bo=document.getElementById('biais-opts'); if(bo) bo.style.display=S.facesAl?'':'none'; }
   ['pt-ar','pt-ar-l'].forEach(function(id){ var e=document.getElementById(id); if(e) e.style.display=_libreOn()?'':'none'; });
   var sm=document.getElementById('pt-mat'); if(sm){ if(!sm.options.length) sm.innerHTML='<option value="">Même matière que le meuble</option>'+MATS_CAIS.map(function(m,i){return '<option value="'+i+'">'+m.n+'</option>';}).join(''); if(document.activeElement!==sm) sm.value=(S.ptMat!=null)?String(S.ptMat):''; }
   [['pt-ep',S.ptEp],['pt-g',S.ptG],['pt-d',S.ptD],['pt-av',S.ptAv],['pt-ar',S.ptAr]].forEach(function(a){ var e=document.getElementById(a[0]); if(e&&document.activeElement!==e) e.value=a[1]; });
   var g=_planTvGeo(), inf=document.getElementById('pt-info');
   if(inf) inf.textContent=g?('Plan : '+g.long_cm+' × '+g.prof_cm+' cm, épaisseur '+g.ep_cm+' cm'+(g.couches>1?' ('+g.couches+' panneaux collés)':'')+'.'):'';
+}
+// Deux profondeurs (équipe) : un caisson peut être plus profond d'un côté que de l'autre (mur de biais). Le devant reste droit, le fond est en biais.
+// P (ou S.CairsonP) reste la plus grande des deux : c'est la profondeur des panneaux, découpés ensuite en biais.
+function _biaisOf(rec){ var l=rec==='M'?S.PlM:(rec&&rec.Pl), r=rec==='M'?S.PrM:(rec&&rec.Pr); return (l>0&&r>0)?{l:l,r:r}:null; }
+function _biaisCtx(rec){   // deux profondeurs réellement différentes (un caisson empilé suit celui du dessous, sauf profondeur propre)
+  var src=rec; if(rec&&rec!=='M'&&rec.stack&&!rec.pCustom){ try{ src=_colRoot(rec); }catch(e){ src=rec; } }
+  var b=_biaisOf(src); return (b&&Math.abs(b.l-b.r)>0.05)?b:null;
+}
+function _biaisSet(rec,l,r){
+  l=Math.max(20,Math.min(120,R2(l)||20)); r=Math.max(20,Math.min(120,R2(r)||20)); var P=Math.max(l,r);
+  if(rec==='M'){ S.PlM=l; S.PrM=r; S.CairsonP=P/100; var ip=document.getElementById('inp-CP'); if(ip&&document.activeElement!==ip) ip.value=P; }
+  else { rec.Pl=l; rec.Pr=r; rec.P=P; }
+}
+function _biaisRefresh(){ _syncStack(); updateElementsList(); renderCaissonWidths(); buildCaisson(); if(planMesh) buildPlan(); checkAlerts(); try{ refreshPriceBadge(); }catch(e){} }
+function startBiais(side,idx){ if(!_isAdminMode()) return; var rec=_recAt(side,idx,0); if(!rec) return; var P=rec==='M'?R2(S.CairsonP*100):rec.P; pushUndo(); _biaisSet(rec,P,P); _biaisRefresh(); }
+function setBiais(side,idx,end,v){
+  if(!_isAdminMode()) return; var rec=_recAt(side,idx,0); if(!rec) return;
+  var b=_biaisOf(rec)||{l:rec==='M'?R2(S.CairsonP*100):rec.P,r:rec==='M'?R2(S.CairsonP*100):rec.P};
+  pushUndo(); if(end==='l') b.l=+v; else b.r=+v; _biaisSet(rec,b.l,b.r); _biaisRefresh();
+}
+function stopBiais(side,idx){
+  var rec=_recAt(side,idx,0); if(!rec) return; pushUndo();
+  if(rec==='M'){ S.PlM=0; S.PrM=0; } else { delete rec.Pl; delete rec.Pr; }
+  _biaisRefresh();
+}
+// Découpe en biais du fond des pièces d'un caisson : g = groupe du caisson (repère centré, profondeur CP), W = largeur, Pl/Pr = profondeurs gauche/droite (m)
+function _applyBiais(g,W,CP,Pl,Pr){
+  if(!g||!(Pl>0)||!(Pr>0)||Math.abs(Pl-Pr)<0.0005) return;
+  var zb=function(x){ var t=Math.max(0,Math.min(1,(x+W/2)/W)); return CP/2-(Pl+(Pr-Pl)*t); };   // z du fond en biais à l'abscisse x
+  g.children.slice().forEach(function(m){
+    if(!m.isMesh||!m.geometry||(m.geometry.type!=='BoxGeometry'&&!m.userData.isFond)||m.userData.noBiais) return;
+    if(Math.abs(m.rotation.x)+Math.abs(m.rotation.y)+Math.abs(m.rotation.z)>1e-6) return;
+    var geo=m.geometry.clone(), pos=geo.attributes.position, px=m.position.x, pz=m.position.z, i, maxz=-1e9, changed=false;
+    for(i=0;i<pos.count;i++) maxz=Math.max(maxz,pz+pos.getZ(i));
+    for(i=0;i<pos.count;i++){
+      var x=px+pos.getX(i), z=pz+pos.getZ(i);
+      if(m.userData.isFond){ pos.setZ(i,pos.getZ(i)+(zb(x)-(-CP/2))); changed=true; }   // le fond suit le mur
+      else { var lim=zb(x); if(z<lim){ pos.setZ(i,Math.min(lim,maxz-0.002)-pz); changed=true; } }   // le reste est recoupé par le plan du fond
+    }
+    if(!changed) return;
+    pos.needsUpdate=true; geo.computeVertexNormals(); geo.computeBoundingBox(); geo.computeBoundingSphere(); m.geometry=geo;
+  });
+}
+// Mur de biais (équipe) : les façades restent alignées sur une ligne, le fond de chaque caisson suit le mur
+function setFacesAl(on){ if(!_isAdminMode()) return; S.facesAl=!!on; buildCaisson(); _planTvSync(); try{ refreshPriceBadge(); }catch(e){} }
+function repartirBiais(){
+  if(!_isAdminMode()) return;
+  var pg=parseFloat((document.getElementById('bi-g')||{}).value), pd=parseFloat((document.getElementById('bi-d')||{}).value);
+  if(!(pg>=20&&pg<=120&&pd>=20&&pd<=120)) return;
+  var ly=_layout(S.CL), items=[{root:'M',px:0,W:S.CL}];
+  tvSideLeft.concat(tvSideRight).forEach(function(r){ if(r.stack) return; var ps=ly.pos[r.uid]; if(ps) items.push({root:r,px:ps.px,W:ps.W}); });
+  var lo=Math.min.apply(null,items.map(function(i){return i.px-i.W/2;})), hi=Math.max.apply(null,items.map(function(i){return i.px+i.W/2;}));
+  if(hi-lo<0.01) return;
+  var depth=function(x){ return pg+(pd-pg)*(x-lo)/(hi-lo); };
+  pushUndo();
+  items.forEach(function(i){ _biaisSet(i.root,Math.round(depth(i.px-i.W/2)*10)/10,Math.round(depth(i.px+i.W/2)*10)/10); });   // chaque caisson reçoit deux profondeurs : le fond suit le mur
+  S.facesAl=true;
+  _syncStack(); updateElementsList(); renderCaissonWidths(); buildCaisson(); if(planMesh) buildPlan(); checkAlerts(); _planTvSync(); try{ refreshPriceBadge(); }catch(e){}
 }
 function setPlanTv(k,v){
   if(k==='on') S.ptOn=!!v;
@@ -5241,10 +5316,10 @@ function setCaissonDim(side,idx,dim,v){
   }
   if(side==='main'){
     if(dim==='W') S.CL=v/100; else if(dim==='P'){ S.CairsonP=v/100; var ip=document.getElementById('inp-CP'); if(ip&&document.activeElement!==ip) ip.value=v; } else { S.CHtot=v/100; S.CH=v/100; S.lvM=null; S.lgM=null; S.libreM=false; var ih=document.getElementById('inp-CH'); if(ih&&document.activeElement!==ih) ih.value=v; }
-    caissonElements=[];
+    if(dim!=='P') caissonElements=[];   // une profondeur différente ne change pas la place des étagères et des portes
   } else {
     var r=(side==='left'?tvSideLeft:tvSideRight)[idx]; if(!r) return;
-    r[dim]=v; if(dim==='H'){ r.Htot=v; r.lv=null; r.lg=null; r.libre=false; } r.elems=[]; r.openState={};
+    r[dim]=v; if(dim==='H'){ r.Htot=v; r.lv=null; r.lg=null; r.libre=false; } if(dim!=='P'){ r.elems=[]; r.openState={}; }
   }
   if(dim==='H'||dim==='W') _syncStack();
   _recomputeTotal(); updateElementsList(); renderCaissonWidths(); buildCaisson(); if(planMesh) buildPlan(); checkAlerts();
@@ -6701,8 +6776,8 @@ async function submitConfig(){
         thumbnail: thumbSrc,
         config:{
           furniture_type: submitFT,
-          meuble:{ version_calcul:3, y_start_cm:(S.baseYM>0)?S.baseYM:undefined, sans_fond:(S.sansFondM&&_isAdminMode())?true:undefined, sans_bas:(S.sansBasM&&_isAdminMode())?true:undefined, pieds_cm:(_piedsOf('M')>0)?_piedsOf('M'):undefined, plafond_cm:(S.plafondCm>0&&_isAdminMode())?S.plafondCm:undefined, suspendu_cm:(S.suspenduCm>0&&_isAdminMode())?S.suspenduCm:undefined, bout:S.boutM||undefined, arche_cm:S.archeM||undefined, niche:S.nicheM||undefined, pente:S.penteM||undefined, tablettes:(_tabAll().length&&_isAdminMode())?_tabExport():undefined, muraux:(_mrAll().length&&_isAdminMode())?_mrExport():undefined, panneau_seul:_panneauSeul()?true:undefined, L:R2(S.CL*100), L_total:Math.round(S.CLtot*100), H:R2(S.CH*100), H_total:R2(S.CHtot*100), x_start_cm:_recX('M'), P:R2(S.CairsonP*100),
-                   matLabel:MATS_CAIS[S.matCais].n, matId:S.matCais, mur_gauche:!!S.murG, mur_droit:!!S.murD, plan_travail:_planTvExport(), dos_libre:(S.dosLibre&&currentFT!=='sdb'&&!isSDBMode)?true:undefined },
+          meuble:{ version_calcul:3, Pg_cm:(_biaisCtx('M')&&_isAdminMode())?S.PlM:undefined, Pd_cm:(_biaisCtx('M')&&_isAdminMode())?S.PrM:undefined, y_start_cm:(S.baseYM>0)?S.baseYM:undefined, sans_fond:(S.sansFondM&&_isAdminMode())?true:undefined, sans_bas:(S.sansBasM&&_isAdminMode())?true:undefined, pieds_cm:(_piedsOf('M')>0)?_piedsOf('M'):undefined, plafond_cm:(S.plafondCm>0&&_isAdminMode())?S.plafondCm:undefined, suspendu_cm:(S.suspenduCm>0&&_isAdminMode())?S.suspenduCm:undefined, bout:S.boutM||undefined, arche_cm:S.archeM||undefined, niche:S.nicheM||undefined, pente:S.penteM||undefined, tablettes:(_tabAll().length&&_isAdminMode())?_tabExport():undefined, muraux:(_mrAll().length&&_isAdminMode())?_mrExport():undefined, panneau_seul:_panneauSeul()?true:undefined, L:R2(S.CL*100), L_total:Math.round(S.CLtot*100), H:R2(S.CH*100), H_total:R2(S.CHtot*100), x_start_cm:_recX('M'), P:R2(S.CairsonP*100),
+                   matLabel:MATS_CAIS[S.matCais].n, matId:S.matCais, mur_gauche:!!S.murG, mur_droit:!!S.murD, plan_travail:_planTvExport(), dos_libre:(S.dosLibre&&currentFT!=='sdb'&&!isSDBMode)?true:undefined, faces_alignees:(S.facesAl&&currentFT!=='sdb'&&!isSDBMode)?true:undefined },
           ...(isSDBMode ? {
             plan:{ L:Math.round(S.L*100), P:Math.round(S.P*100), Ep:Math.round(S.Ep*10)/10, Ep_cm:Math.round(S.Ep*100), depassG_cm:Math.round(S.depassG*100), depassD_cm:Math.round(S.depassD*100),
                    matLabel:MATS_PLAN[S.matPlan].n, matId:S.matPlan },
@@ -6722,8 +6797,8 @@ async function submitConfig(){
             // Ancien format (avant les caissons illimités) : un seul objet par côté — admin.html
             // sait encore lire les deux formats pour les anciennes configs déjà en base.
             // left/right : les caissons empilés (niveau > 0) y figurent aussi, avec leur colonne (col), leur niveau et la hauteur de leur bas (y_cm)
-            left:  tvSideLeft.filter(function(r){return !(r.stack&&r.stack.bridge);}).map(function(r){ return { x_cm:_recX(r), W_cm:r.W, H_cm:r.H, P_cm:r.P, niveau:r.stack?r.stack.lvl:0, align:(r.stack&&r.align)||undefined, col:_columnsLR().indexOf(_colRoot(r)), y_cm:_yBottomOf(r), bout:r.bout||undefined, arche_cm:r.arche_cm||undefined, niche:r.niche||undefined, pente:r.pente||undefined, sans_fond:r.sansFond||undefined, sans_bas:r.sansBas||undefined, pieds_cm:_piedsOf(r)||undefined, elements:exportElementsWithBounds(r.elems, r.W, r.H) }; }),
-            right: tvSideRight.filter(function(r){return !(r.stack&&r.stack.bridge);}).map(function(r){ return { x_cm:_recX(r), W_cm:r.W, H_cm:r.H, P_cm:r.P, niveau:r.stack?r.stack.lvl:0, align:(r.stack&&r.align)||undefined, col:_columnsLR().indexOf(_colRoot(r)), y_cm:_yBottomOf(r), bout:r.bout||undefined, arche_cm:r.arche_cm||undefined, niche:r.niche||undefined, pente:r.pente||undefined, sans_fond:r.sansFond||undefined, sans_bas:r.sansBas||undefined, pieds_cm:_piedsOf(r)||undefined, elements:exportElementsWithBounds(r.elems, r.W, r.H) }; }),
+            left:  tvSideLeft.filter(function(r){return !(r.stack&&r.stack.bridge);}).map(function(r){ return { x_cm:_recX(r), W_cm:r.W, H_cm:r.H, P_cm:r.P, Pg_cm:(_biaisCtx(r)&&_isAdminMode())?_biaisOf(_colRoot(r)).l:undefined, Pd_cm:(_biaisCtx(r)&&_isAdminMode())?_biaisOf(_colRoot(r)).r:undefined, niveau:r.stack?r.stack.lvl:0, align:(r.stack&&r.align)||undefined, col:_columnsLR().indexOf(_colRoot(r)), y_cm:_yBottomOf(r), bout:r.bout||undefined, arche_cm:r.arche_cm||undefined, niche:r.niche||undefined, pente:r.pente||undefined, sans_fond:r.sansFond||undefined, sans_bas:r.sansBas||undefined, pieds_cm:_piedsOf(r)||undefined, elements:exportElementsWithBounds(r.elems, r.W, r.H) }; }),
+            right: tvSideRight.filter(function(r){return !(r.stack&&r.stack.bridge);}).map(function(r){ return { x_cm:_recX(r), W_cm:r.W, H_cm:r.H, P_cm:r.P, Pg_cm:(_biaisCtx(r)&&_isAdminMode())?_biaisOf(_colRoot(r)).l:undefined, Pd_cm:(_biaisCtx(r)&&_isAdminMode())?_biaisOf(_colRoot(r)).r:undefined, niveau:r.stack?r.stack.lvl:0, align:(r.stack&&r.align)||undefined, col:_columnsLR().indexOf(_colRoot(r)), y_cm:_yBottomOf(r), bout:r.bout||undefined, arche_cm:r.arche_cm||undefined, niche:r.niche||undefined, pente:r.pente||undefined, sans_fond:r.sansFond||undefined, sans_bas:r.sansBas||undefined, pieds_cm:_piedsOf(r)||undefined, elements:exportElementsWithBounds(r.elems, r.W, r.H) }; }),
             // espaces libres entre caissons ; chacun peut porter un pont (caisson suspendu) : apres_col = colonne à sa gauche (0 = la plus à gauche)
             espaces: tvGaps.map(function(g){ var cl=_columnsLR(); var b=g.bridge;
               return { apres_col: cl.indexOf(g.after==='M'?'M':(tvSideLeft.concat(tvSideRight).filter(function(r){return r.uid===g.after;})[0]||null)), x_cm:_absX(_layout(S.CL).gapPos[g.uid]?_layout(S.CL).gapPos[g.uid].px:0, g.W/100), L_cm:g.W,
@@ -7186,10 +7261,10 @@ function appliquerConfig(cfg, opts){
     if(cfg.H) _setCHauto(Math.round(cfg.H));
     if(cfg.P) _setCPauto(Math.round(cfg.P));
     if(cfg.boutM) S.boutM=cfg.boutM;
-    S.plafondCm=(+cfg.plafondCm>0)?+cfg.plafondCm:0; S.suspenduCm=(+cfg.suspenduCm>0)?+cfg.suspenduCm:0; S.sansFondM=!!cfg.sansFondM; S.sansBasM=!!cfg.sansBasM; S.piedsCm=(+cfg.piedsCm>0)?+cfg.piedsCm:0; S.baseYM=(+cfg.baseYM>0)?+cfg.baseYM:0; S.archeM=cfg.archeM||null; S.nicheM=cfg.nicheM||null; S.penteM=cfg.penteM||null; S.panneauSeul=!!cfg.panneauSeul; S.muraux=Array.isArray(cfg.muraux)?cfg.muraux.map(function(t){return {type:(t.type==='intercalaire'||t.type==='facade'||t.type==='tete')?t.type:'etagere',mat:(t.type==='tete'&&t.mat!=null&&MATS_CAIS[+t.mat])?+t.mat:null,x_cm:+t.x_cm||0,y_cm:+t.y_cm||50,long_cm:+t.long_cm||40,haut_cm:+t.haut_cm||80,prof_cm:+t.prof_cm||R2(S.CairsonP*100),arrondi:(t.type!=='intercalaire'&&t.type!=='facade'&&t.type!=='tete'&&(t.arrondi==='gauche'||t.arrondi==='droit'||t.arrondi==='deux'))?t.arrondi:undefined,rayon_cm:+t.rayon_cm||undefined};}):[]; S.tablettes=Array.isArray(cfg.tablettes)?cfg.tablettes.map(function(t){return {cote:t.cote==='droite'?'droite':'gauche',y_cm:+t.y_cm||50,long_cm:(t.auto===true)?null:((+t.long_cm>0)?+t.long_cm:null),prof_cm:+t.prof_cm||R2(S.CairsonP*100),arrondi:(t.arrondi==='gauche'||t.arrondi==='droit'||t.arrondi==='deux')?t.arrondi:undefined,rayon_cm:+t.rayon_cm||undefined};}):[];
+    S.plafondCm=(+cfg.plafondCm>0)?+cfg.plafondCm:0; S.suspenduCm=(+cfg.suspenduCm>0)?+cfg.suspenduCm:0; S.sansFondM=!!cfg.sansFondM; S.PlM=(+cfg.PgM>0&&+cfg.PdM>0)?+cfg.PgM:0; S.PrM=S.PlM?+cfg.PdM:0; S.sansBasM=!!cfg.sansBasM; S.piedsCm=(+cfg.piedsCm>0)?+cfg.piedsCm:0; S.baseYM=(+cfg.baseYM>0)?+cfg.baseYM:0; S.archeM=cfg.archeM||null; S.nicheM=cfg.nicheM||null; S.penteM=cfg.penteM||null; S.panneauSeul=!!cfg.panneauSeul; S.muraux=Array.isArray(cfg.muraux)?cfg.muraux.map(function(t){return {type:(t.type==='intercalaire'||t.type==='facade'||t.type==='tete')?t.type:'etagere',mat:(t.type==='tete'&&t.mat!=null&&MATS_CAIS[+t.mat])?+t.mat:null,x_cm:+t.x_cm||0,y_cm:+t.y_cm||50,long_cm:+t.long_cm||40,haut_cm:+t.haut_cm||80,prof_cm:+t.prof_cm||R2(S.CairsonP*100),arrondi:(t.type!=='intercalaire'&&t.type!=='facade'&&t.type!=='tete'&&(t.arrondi==='gauche'||t.arrondi==='droit'||t.arrondi==='deux'))?t.arrondi:undefined,rayon_cm:+t.rayon_cm||undefined};}):[]; S.tablettes=Array.isArray(cfg.tablettes)?cfg.tablettes.map(function(t){return {cote:t.cote==='droite'?'droite':'gauche',y_cm:+t.y_cm||50,long_cm:(t.auto===true)?null:((+t.long_cm>0)?+t.long_cm:null),prof_cm:+t.prof_cm||R2(S.CairsonP*100),arrondi:(t.arrondi==='gauche'||t.arrondi==='droit'||t.arrondi==='deux')?t.arrondi:undefined,rayon_cm:+t.rayon_cm||undefined};}):[];
     if(cfg.mur_gauche) setMur('G',true);
     if(cfg.mur_droit) setMur('D',true);
-    S.dosLibre=!!cfg.dos_libre; var _pt=cfg.plan_travail; S.ptOn=!!(_pt&&_pt.long_cm); if(_pt&&_pt.long_cm){ S.ptEp=+_pt.ep_cm>0?+_pt.ep_cm:3.8; S.ptMat=null; if(_pt.mat_nom){ for(var _pi=0;_pi<MATS_CAIS.length;_pi++){ if(MATS_CAIS[_pi].n===_pt.mat_nom){ S.ptMat=_pi; break; } } } S.ptG=+_pt.depasse_g_cm||0; S.ptD=+_pt.depasse_d_cm||0; S.ptAv=+_pt.depasse_av_cm||0; S.ptAr=+_pt.depasse_ar_cm||0; }
+    S.facesAl=!!cfg.faces_alignees; S.dosLibre=!!cfg.dos_libre; var _pt=cfg.plan_travail; S.ptOn=!!(_pt&&_pt.long_cm); if(_pt&&_pt.long_cm){ S.ptEp=+_pt.ep_cm>0?+_pt.ep_cm:3.8; S.ptMat=null; if(_pt.mat_nom){ for(var _pi=0;_pi<MATS_CAIS.length;_pi++){ if(MATS_CAIS[_pi].n===_pt.mat_nom){ S.ptMat=_pi; break; } } } S.ptG=+_pt.depasse_g_cm||0; S.ptD=+_pt.depasse_d_cm||0; S.ptAv=+_pt.depasse_av_cm||0; S.ptAr=+_pt.depasse_ar_cm||0; }
     if(cfg.matLabel){
       var mi=-1; for(var _i=0;_i<MATS_CAIS.length;_i++){ if(MATS_CAIS[_i].n===cfg.matLabel){mi=_i;break;} }
       if(mi>=0) setMatCais(mi);
@@ -7204,7 +7279,7 @@ function appliquerConfig(cfg, opts){
           if(r.niveau>0){ _stacked.push({side:side,r:r}); return; }     // caissons empilés : recréés après leurs colonnes
           addTvSide(side);
           var list=side==='left'?tvSideLeft:tvSideRight, rec=list[list.length-1];
-          rec.W=R2(r.W_cm); rec.H=R2(r.H_cm||cfg.H||240); rec.Htot=rec.H; rec.P=R2(r.P_cm||cfg.P||S.CairsonP*100); rec.elems=Array.isArray(r.elements)?r.elements:[]; rec.bout=r.bout||null; rec.arche_cm=r.arche_cm||undefined; rec.niche=r.niche||undefined; rec.pente=r.pente||undefined; if(r.sans_fond) rec.sansFond=true; if(r.sans_bas) rec.sansBas=true; if(r.pieds_cm>0) rec.pieds=+r.pieds_cm; if(r.y_cm>0) rec.baseY=r.y_cm;
+          rec.W=R2(r.W_cm); rec.H=R2(r.H_cm||cfg.H||240); rec.Htot=rec.H; rec.P=R2(r.P_cm||cfg.P||S.CairsonP*100); if(r.Pg_cm>0&&r.Pd_cm>0&&!r.niveau){ rec.Pl=+r.Pg_cm; rec.Pr=+r.Pd_cm; } rec.elems=Array.isArray(r.elements)?r.elements:[]; rec.bout=r.bout||null; rec.arche_cm=r.arche_cm||undefined; rec.niche=r.niche||undefined; rec.pente=r.pente||undefined; if(r.sans_fond) rec.sansFond=true; if(r.sans_bas) rec.sansBas=true; if(r.pieds_cm>0) rec.pieds=+r.pieds_cm; if(r.y_cm>0) rec.baseY=r.y_cm;
           if(r.col!=null) _colMap[r.col]=rec;
         });
       });
@@ -7329,7 +7404,7 @@ function appliquerConfig(cfg, opts){
       if(!raw) throw new Error('Aucun modèle enregistré sur ce projet : modélisez-le d\'abord.');
       var m=raw.meuble||{};
       if(m.formes_seules || (raw.formes_libres&&raw.formes_libres.length)) throw new Error('ce modèle est en formes libres (importé) : il ne se modifie pas dans le configurateur. Importez une nouvelle version avec « Importer un modèle (JSON) ».');
-      appliquerConfig({ ft:raw.furniture_type||'tv', plafondCm:m.plafond_cm, suspenduCm:m.suspendu_cm, sansFondM:m.sans_fond, sansBasM:m.sans_bas, piedsCm:m.pieds_cm, baseYM:m.y_start_cm, boutM:m.bout, archeM:m.arche_cm, nicheM:m.niche, penteM:m.pente, tablettes:m.tablettes, muraux:m.muraux, panneauSeul:m.panneau_seul, L:m.L, H:m.H, P:m.P, matLabel:m.matLabel, mur_gauche:m.mur_gauche, mur_droit:m.mur_droit, plan_travail:m.plan_travail, dos_libre:m.dos_libre,
+      appliquerConfig({ ft:raw.furniture_type||'tv', plafondCm:m.plafond_cm, suspenduCm:m.suspendu_cm, sansFondM:m.sans_fond, sansBasM:m.sans_bas, piedsCm:m.pieds_cm, baseYM:m.y_start_cm, boutM:m.bout, archeM:m.arche_cm, nicheM:m.niche, penteM:m.pente, tablettes:m.tablettes, muraux:m.muraux, panneauSeul:m.panneau_seul, L:m.L, H:m.H, P:m.P, matLabel:m.matLabel, mur_gauche:m.mur_gauche, mur_droit:m.mur_droit, plan_travail:m.plan_travail, dos_libre:m.dos_libre, faces_alignees:m.faces_alignees, PgM:m.Pg_cm, PdM:m.Pd_cm,
         elements:raw.elements, tvSide:raw.tvSide, caisson2:raw.caisson2, cableHoles:raw.cableHoles, plan:raw.plan, vasques:raw.vasques }, {badge:false});
     }catch(e){ alert('Impossible de recharger le modèle : '+(e.message||e)); }
   })();

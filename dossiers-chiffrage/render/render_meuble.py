@@ -480,15 +480,30 @@ def build_furniture(cfg, opt, open_state=False):
 
     Dmax = D
     pend = [None]
+    def biais_caisson(n_, ox_, spec_):
+        """Deux profondeurs (équipe) : le devant reste droit, le fond suit un mur en biais. Les pièces sont recoupées par le plan du fond ; le fond lui-même est décalé."""
+        pl_, pr_ = spec_.get("_pl_mm"), spec_.get("_pr_mm")
+        if not pl_ or not pr_ or abs(pl_ - pr_) < 0.5: return
+        W_ = spec_["overall_mm"]["width"]; Dm_ = spec_["overall_mm"]["depth"]
+        prof_ = lambda x_: pl_ + (pr_ - pl_) * min(1.0, max(0.0, (x_ - ox_ * mm) / (W_ * mm)))   # profondeur du fond à l'abscisse x (mm)
+        for o_ in objs[n_:]:
+            if o_.type != "MESH" or abs(o_.location.x) + abs(o_.location.y) + abs(o_.rotation_euler.z) > 1e-9: continue   # portes sur pivot : au devant, non concernées
+            me_ = o_.data; fond_ = o_.name.startswith("fond"); ymax_ = max(v.co.y for v in me_.vertices)
+            for v in me_.vertices:
+                p_ = prof_(v.co.x) * mm
+                if fond_: v.co.y -= (Dm_ * mm - p_)
+                elif v.co.y > p_: v.co.y = min(p_, ymax_ - 0.002)
+            me_.update()
     def fin_caisson():   # profondeur propre : tout ce qui vient d'être dessiné est reculé contre le mur
         if pend[0]:
-            n_, dz_ = pend[0]
+            n_, dz_ = pend[0][0], pend[0][1]
+            biais_caisson(n_, pend[0][2], pend[0][3])
             if dz_:
                 for o_ in objs[n_:]: o_.location.y += dz_ * mm
             pend[0] = None
     for ox, spec in cfg["_caissons"]:
         fin_caisson()
-        D = spec["overall_mm"]["depth"]; pend[0] = (len(objs), Dmax - D)
+        D = spec["overall_mm"]["depth"]; pend[0] = (len(objs), 0 if (cfg.get("meuble") or {}).get("faces_alignees") else Dmax - D, ox, spec)   # façades alignées (mur de biais) : le devant reste sur une ligne, sinon fond aligné au mur
         oyc[0] = spec.get("_oy_mm", 0)
         W = spec["overall_mm"]["width"]; H = spec["overall_mm"]["height"]
         B = lambda nm, xl, xr, yb, yt, d0, d1, grain, mt=None: box(nm, ox, xl, xr, yb, yt, d0, d1, grain, mt)
