@@ -963,8 +963,8 @@ window.addEventListener('scroll', function(){
             <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:6px;cursor:pointer"><input type="checkbox" id="chk-faces-al" onchange="setFacesAl(this.checked)"> Façades alignées : le fond de chaque caisson suit le mur</label>
             <div id="biais-opts" style="display:none;margin:4px 0 10px;padding:10px 12px;background:var(--bg2);border:1px solid var(--border);border-radius:10px;font-size:12px;color:var(--text2)">
               <div style="display:grid;grid-template-columns:1fr 84px;gap:6px 10px;align-items:center">
-                <span>Profondeur du mur à gauche (cm)</span><input type="number" id="bi-g" min="20" max="120" step="0.1" style="padding:5px 6px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:inherit">
-                <span>Profondeur du mur à droite (cm)</span><input type="number" id="bi-d" min="20" max="120" step="0.1" style="padding:5px 6px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:inherit">
+                <span>Profondeur du mur à gauche (cm)</span><input type="number" id="bi-g" min="20" max="300" step="0.1" style="padding:5px 6px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:inherit">
+                <span>Profondeur du mur à droite (cm)</span><input type="number" id="bi-d" min="20" max="300" step="0.1" style="padding:5px 6px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:inherit">
               </div>
               <button class="reset-btn" style="margin-top:8px" onclick="repartirBiais()">Répartir sur les caissons</button>
               <div style="margin-top:6px;line-height:1.4">Chaque caisson reçoit deux profondeurs (à gauche et à droite) : son fond suit le mur. Vous pouvez ensuite corriger une profondeur à la main, caisson par caisson. Les façades restent sur une même ligne.</div>
@@ -4488,7 +4488,7 @@ function _syncStack(){
   newStack.forEach(function(x){ (x.target==='L'?tvSideLeft:tvSideRight).push(x.rec); });
 }
 // Longueur maximale d'un caisson : au-delà, le meuble est automatiquement découpé en plusieurs caissons de même largeur
-var CAISSON_MAX_CM = _isAdminMode()?240:120, AUTO_SPLIT = true;   // équipe : jusqu'à 240 cm par caisson (arche ou niche large) ; clients : 120 cm
+var CAISSON_MAX_CM = _isAdminMode()?240:120, CAISSON_MAX_P = _isAdminMode()?300:120, AUTO_SPLIT = true;   // équipe : jusqu'à 240 cm par caisson (arche ou niche large) ; clients : 120 cm
 function MULTI(){ return currentFT==='tv' || tvSideLeft.length>0 || tvSideRight.length>0; }
 function _syncCaissonSplit(){
   if(!AUTO_SPLIT){ S.CL=S.CLtot; return; }   // aperçu d'une configuration existante : les caissons viennent de la config
@@ -4569,8 +4569,8 @@ function renderCaissonWidths(){
           +'<div class="dim-row"><span class="dim-lbl">Hauteur</span>'+f(r,'H',Hmax)+'</div>'
           +_utileHtml(r)
           +_piedsColHtml(r)
-          +'<div class="dim-row"><span class="dim-lbl">Profondeur'+(_bi?' à gauche':'')+(r.k>0&&c.levP&&c.levP[r.k]&&c.levP[r.k]!==c.P?' <span style="font-weight:400;color:var(--text2)">(propre)</span>':'')+'</span>'+(r.k>0?gf('setLevelP(\''+c.side+'\','+c.idx+','+r.k+',',(c.levP&&c.levP[r.k])||c.P,20,120):(_bi?gf('setBiais(\''+c.side+'\','+c.idx+',\'l\',',_bi.l,20,120):f(r,'P',120)))+'</div>'
-          +(_bi?'<div class="dim-row"><span class="dim-lbl">Profondeur à droite</span>'+gf('setBiais(\''+c.side+'\','+c.idx+',\'r\',',_bi.r,20,120)+'</div><div style="text-align:right;margin:-2px 0 6px"><a href="#" onclick="stopBiais(\''+c.side+'\','+c.idx+');return false" style="font-size:11px;color:var(--accent);text-decoration:underline">Retirer le biais (une seule profondeur)</a></div>':((_isAdminMode()&&r.k===0&&currentFT!=='sdb')?'<div style="text-align:right;margin:-2px 0 6px"><a href="#" onclick="startBiais(\''+c.side+'\','+c.idx+');return false" style="font-size:11px;color:var(--accent);text-decoration:underline">+ Deux profondeurs (mur de biais)</a></div>':''))
+          +'<div class="dim-row"><span class="dim-lbl">Profondeur'+(_bi?' à gauche':'')+(r.k>0&&c.levP&&c.levP[r.k]&&c.levP[r.k]!==c.P?' <span style="font-weight:400;color:var(--text2)">(propre)</span>':'')+'</span>'+(r.k>0?gf('setLevelP(\''+c.side+'\','+c.idx+','+r.k+',',(c.levP&&c.levP[r.k])||c.P,20,CAISSON_MAX_P):(_bi?gf('setBiais(\''+c.side+'\','+c.idx+',\'l\',',_bi.l,20,CAISSON_MAX_P):f(r,'P',CAISSON_MAX_P)))+'</div>'
+          +(_bi?'<div class="dim-row"><span class="dim-lbl">Profondeur à droite</span>'+gf('setBiais(\''+c.side+'\','+c.idx+',\'r\',',_bi.r,20,CAISSON_MAX_P)+'</div><div style="text-align:right;margin:-2px 0 6px"><a href="#" onclick="stopBiais(\''+c.side+'\','+c.idx+');return false" style="font-size:11px;color:var(--accent);text-decoration:underline">Retirer le biais (une seule profondeur)</a></div>':((_isAdminMode()&&r.k===0&&currentFT!=='sdb')?'<div style="text-align:right;margin:-2px 0 6px"><a href="#" onclick="startBiais(\''+c.side+'\','+c.idx+');return false" style="font-size:11px;color:var(--accent);text-decoration:underline">+ Deux profondeurs (mur de biais)</a></div>':''))
           +(_isAdminMode()?_boutHtml(r)+_archeHtml(r)+_nicheHtml(r)+_penteHtml(r)+_fondHtml(r)+_basHtml(r)+_baseYHtml(r):'');
       }
     });
@@ -5066,7 +5066,7 @@ function _biaisCtx(rec){   // deux profondeurs réellement différentes (un cais
   var b=_biaisOf(src); return (b&&Math.abs(b.l-b.r)>0.05)?b:null;
 }
 function _biaisSet(rec,l,r){
-  l=Math.max(20,Math.min(120,R2(l)||20)); r=Math.max(20,Math.min(120,R2(r)||20)); var P=Math.max(l,r);
+  l=Math.max(20,Math.min(CAISSON_MAX_P,R2(l)||20)); r=Math.max(20,Math.min(CAISSON_MAX_P,R2(r)||20)); var P=Math.max(l,r);
   if(rec==='M'){ S.PlM=l; S.PrM=r; S.CairsonP=P/100; var ip=document.getElementById('inp-CP'); if(ip&&document.activeElement!==ip) ip.value=P; }
   else { rec.Pl=l; rec.Pr=r; rec.P=P; }
 }
@@ -5105,7 +5105,7 @@ function setFacesAl(on){ if(!_isAdminMode()) return; S.facesAl=!!on; buildCaisso
 function repartirBiais(){
   if(!_isAdminMode()) return;
   var pg=parseFloat((document.getElementById('bi-g')||{}).value), pd=parseFloat((document.getElementById('bi-d')||{}).value);
-  if(!(pg>=20&&pg<=120&&pd>=20&&pd<=120)) return;
+  if(!(pg>=20&&pg<=CAISSON_MAX_P&&pd>=20&&pd<=CAISSON_MAX_P)) return;
   var ly=_layout(S.CL), items=[{root:'M',px:0,W:S.CL}];
   tvSideLeft.concat(tvSideRight).forEach(function(r){ if(r.stack) return; var ps=ly.pos[r.uid]; if(ps) items.push({root:r,px:ps.px,W:ps.W}); });
   var lo=Math.min.apply(null,items.map(function(i){return i.px-i.W/2;})), hi=Math.max.apply(null,items.map(function(i){return i.px+i.W/2;}));
@@ -5287,7 +5287,7 @@ function setLevelH(side,idx,k,v){
 function _colPs(root){ var ps=[root==='M'?R2(S.CairsonP*100):(root.P||R2(S.CairsonP*100))]; _stackOf(root).forEach(function(r){ ps.push(r.P||ps[0]); }); return ps; }
 function setLevelP(side,idx,k,v){
   var r=_recAt(side,idx,k); if(!r||r==='M'||!r.stack) return;
-  v=Math.max(20,Math.min(120,R2(v)||0));
+  v=Math.max(20,Math.min(CAISSON_MAX_P,R2(v)||0));
   var rootP=(function(){ var rt=_colRoot(r); return rt==='M'?R2(S.CairsonP*100):(rt.P||R2(S.CairsonP*100)); })();
   r.P=v; r.pCustom=(v!==rootP);
   _syncStack(); updateElementsList(); renderCaissonWidths(); buildCaisson(); if(planMesh) buildPlan(); checkAlerts();
@@ -5310,7 +5310,7 @@ function setLevelW(side,idx,k,v){
   _syncStack(); updateElementsList(); renderCaissonWidths(); buildCaisson(); if(planMesh) buildPlan(); checkAlerts();
 }
 function setCaissonDim(side,idx,dim,v){
-  v=R2(v)||0; v=Math.max(20,Math.min(dim==='W'?CAISSON_MAX_CM:dim==='P'?120:(currentFT==='sdb'?280:CAISSON_MAX_TOTAL_H),v));
+  v=R2(v)||0; v=Math.max(20,Math.min(dim==='W'?CAISSON_MAX_CM:dim==='P'?CAISSON_MAX_P:(currentFT==='sdb'?280:CAISSON_MAX_TOTAL_H),v));
   if(dim==='W'){
     // chaque caisson a sa propre longueur : la longueur totale n'est qu'une indication
   }
