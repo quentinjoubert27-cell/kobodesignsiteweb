@@ -503,7 +503,7 @@ def build_furniture(cfg, opt, open_state=False):
             pend[0] = None
     for ox, spec in cfg["_caissons"]:
         fin_caisson()
-        D = spec["overall_mm"]["depth"]; pend[0] = (len(objs), 0 if (cfg.get("meuble") or {}).get("faces_alignees") else Dmax - D, ox, spec)   # façades alignées (mur de biais) : le devant reste sur une ligne, sinon fond aligné au mur
+        D = spec["overall_mm"]["depth"]; pend[0] = (len(objs), 0 if cfg.get("furniture_type") != "sdb" else Dmax - D, ox, spec)   # façades de tous les caissons alignées sur une ligne (on s'aligne sur le voisin, pas sur le mur) ; salle de bain : fond aligné
         oyc[0] = spec.get("_oy_mm", 0)
         W = spec["overall_mm"]["width"]; H = spec["overall_mm"]["height"]
         B = lambda nm, xl, xr, yb, yt, d0, d1, grain, mt=None: box(nm, ox, xl, xr, yb, yt, d0, d1, grain, mt)
