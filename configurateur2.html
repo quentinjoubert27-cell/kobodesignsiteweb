@@ -4595,7 +4595,9 @@ function renderCaissonWidths(){
             +'<div class="dim-row"><span class="dim-lbl">Largeur</span><span style="font-size:13px;font-weight:600">'+b.W+' cm <span style="font-weight:400;color:var(--text2)">(celle du vide)</span></span></div>'
             +'<div class="dim-row"><span class="dim-lbl">Hauteur du pont</span>'+gf('setBridgeDim(\''+g.uid+'\',\'H\',',b.H,20,CAISSON_MAX_H)+'</div>'
             +'<div class="dim-row"><span class="dim-lbl">Hauteur libre dessous</span>'+gf('setBridgeDim(\''+g.uid+'\',\'y\',',b.y||0,0,400)+'</div>'
-            +'<div class="dim-row"><span class="dim-lbl">Profondeur</span>'+gf('setBridgeDim(\''+g.uid+'\',\'P\',',b.P||R2(S.CairsonP*100),20,120)+'</div></div>';
+            +'<div class="dim-row"><span class="dim-lbl">Profondeur</span>'+gf('setBridgeDim(\''+g.uid+'\',\'P\',',b.P||R2(S.CairsonP*100),20,CAISSON_MAX_P)+'</div>'
+            +(_isAdminMode()?'<div class="dim-row"><span class="dim-lbl" style="color:var(--accent)">Fond du pont</span><label style="display:flex;align-items:center;gap:6px;font:600 12px DM Sans,sans-serif"><input type="checkbox"'+(b.sansFond?'':' checked')+' onchange="setBridgeFond(\''+g.uid+'\',this.checked)"> Avec fond</label></div><div class="dim-row"><span class="dim-lbl" style="color:var(--accent)">Bas du pont</span><label style="display:flex;align-items:center;gap:6px;font:600 12px DM Sans,sans-serif"><input type="checkbox"'+(b.sansBas?'':' checked')+' onchange="setBridgeBas(\''+g.uid+'\',this.checked)"> Avec bas</label></div>':'')
+            +'</div>';
         }
       }
     }
@@ -4714,10 +4716,13 @@ function setBridgeDim(uid,field,v){
   v=R2(v)||0;
   if(field==='H'){ r.H=Math.max(20,Math.min(CAISSON_MAX_H,v)); r.Htot=r.H; }
   else if(field==='y'){ r.y=Math.max(0,Math.min(400,v)); }
-  else if(field==='P'){ r.P=Math.max(20,Math.min(120,v)); }
-  if(field!=='y'){ r.elems=[]; r.openState={}; }
+  else if(field==='P'){ r.P=Math.max(20,Math.min(CAISSON_MAX_P,v)); }
+  if(field!=='y'&&field!=='P'){ r.elems=[]; r.openState={}; }
   _afterLayoutChange();
 }
+// Pont (équipe) : fond et bas du pont retirables, comme pour un caisson
+function setBridgeFond(uid,avec){ var g=_gapByUid(uid), b=g&&g.bridge; if(!b||!_isAdminMode()) return; pushUndo(); if(avec) delete b.sansFond; else b.sansFond=true; _afterLayoutChange(); try{ refreshPriceBadge(); }catch(e){} }
+function setBridgeBas(uid,avec){ var g=_gapByUid(uid), b=g&&g.bridge; if(!b||!_isAdminMode()) return; pushUndo(); if(avec) delete b.sansBas; else b.sansBas=true; _afterLayoutChange(); try{ refreshPriceBadge(); }catch(e){} }
 function removeBridge(uid){ var g=_gapByUid(uid); if(!g) return; _removeBridgeRec(g); _afterLayoutChange(); }
 // retire le caisson du dessus d'une colonne : la hauteur totale de la colonne diminue d'autant
 function removeLevel(side,idx){
@@ -6802,7 +6807,7 @@ async function submitConfig(){
             // espaces libres entre caissons ; chacun peut porter un pont (caisson suspendu) : apres_col = colonne à sa gauche (0 = la plus à gauche)
             espaces: tvGaps.map(function(g){ var cl=_columnsLR(); var b=g.bridge;
               return { apres_col: cl.indexOf(g.after==='M'?'M':(tvSideLeft.concat(tvSideRight).filter(function(r){return r.uid===g.after;})[0]||null)), x_cm:_absX(_layout(S.CL).gapPos[g.uid]?_layout(S.CL).gapPos[g.uid].px:0, g.W/100), L_cm:g.W,
-                pont: b ? { x_cm:_recX(b), W_cm:b.W, H_cm:b.H, P_cm:b.P, y_cm:b.y||0, elements:exportElementsWithBounds(b.elems, b.W, b.H) } : null,
+                pont: b ? { x_cm:_recX(b), W_cm:b.W, H_cm:b.H, P_cm:b.P, y_cm:b.y||0, sans_fond:(b.sansFond&&_isAdminMode())?true:undefined, sans_bas:(b.sansBas&&_isAdminMode())?true:undefined, elements:exportElementsWithBounds(b.elems, b.W, b.H) } : null,
                 appareil: (g.app&&APPAREILS[g.app.type]&&_isAdminMode()) ? { type:g.app.type, nom:APPAREILS[g.app.type].n, L_cm:g.W, H_cm:g.app.haut_cm, y_cm:g.app.y_cm||0, P_cm:g.app.prof_cm, porte:g.app.porte||undefined } : undefined }; }),
             top:   S_tvSide.topActive   ? { W_cm:S_tvSide.topW,   H_cm:S_tvSide.topH,   topX:S_tvSide.topX||undefined, topY:S_tvSide.topY||undefined, elements:exportElementsWithBounds(tvTopElems, S_tvSide.topW, S_tvSide.topH) } : null,
           } : undefined,
@@ -7328,7 +7333,7 @@ function appliquerConfig(cfg, opts){
           if(e.appareil&&APPAREILS[e.appareil.type]){ var _ap=APPAREILS[e.appareil.type]; g.app={type:e.appareil.type,haut_cm:+e.appareil.H_cm||_ap.h,y_cm:+e.appareil.y_cm||0,prof_cm:+e.appareil.P_cm||_ap.p,porte:!!e.appareil.porte}; }
           if(e.pont){
             var b=makeTvRecord(R2(e.pont.W_cm||g.W),R2(e.pont.H_cm||40));
-            b.P=R2(e.pont.P_cm||cfg.P||S.CairsonP*100); b.y=R2(e.pont.y_cm||0); b.elems=Array.isArray(e.pont.elements)?e.pont.elements:[]; b.stack={lvl:1,bridge:true}; b.below=g; g.bridge=b; tvSideRight.push(b);
+            b.P=R2(e.pont.P_cm||cfg.P||S.CairsonP*100); b.y=R2(e.pont.y_cm||0); if(e.pont.sans_fond) b.sansFond=true; if(e.pont.sans_bas) b.sansBas=true; b.elems=Array.isArray(e.pont.elements)?e.pont.elements:[]; b.stack={lvl:1,bridge:true}; b.below=g; g.bridge=b; tvSideRight.push(b);
           }
         });
       }

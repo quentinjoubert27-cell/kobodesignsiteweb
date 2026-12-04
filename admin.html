@@ -4157,7 +4157,7 @@ function showApp() {
     var _leftCols = tvArr(tv.left).filter(function (c) { return c && c.W_cm && !(c.niveau > 0); }).length;
     var cais = [{ label: '', els: rc.elements || [], L: m.L * 10, H: m.H * 10, P: m.P * 10, main: true, col: _leftCols, niveau: 0, ycm: 0, bout: m.bout, niche: m.niche, pente: m.pente, sansBas: !!m.sans_bas, pieds: parseFloat(m.pieds_cm) || 0, Pl: (parseFloat(m.Pg_cm) || 0) * 10, Pr: (parseFloat(m.Pd_cm) || 0) * 10 }];
     ['left', 'right', 'top'].forEach(function (side) { tvArr(tv[side]).forEach(function (c, i) { if (c && c.W_cm && c.H_cm) cais.push({ label: (side === 'left' ? (c.niveau > 0 ? 'caisson haut ' : 'caisson gauche ') : side === 'right' ? (c.niveau > 0 ? 'caisson haut ' : 'caisson droit ') : 'caisson du dessus ') + (i + 1), els: c.elements || [], L: c.W_cm * 10, H: c.H_cm * 10, P: (c.P_cm || m.P) * 10, main: false, col: c.col, niveau: c.niveau || 0, ycm: c.y_cm || 0, bout: c.bout, niche: c.niche, pente: c.pente, sansBas: !!c.sans_bas, pieds: parseFloat(c.pieds_cm) || 0, Pl: (parseFloat(c.Pg_cm) || 0) * 10, Pr: (parseFloat(c.Pd_cm) || 0) * 10 }); }); });
-    tvArr(tv.espaces).forEach(function (e, i) { if (e && e.pont && e.pont.W_cm && e.pont.H_cm) cais.push({ label: 'pont ' + (i + 1), els: e.pont.elements || [], L: e.pont.W_cm * 10, H: e.pont.H_cm * 10, P: (e.pont.P_cm || m.P) * 10, main: false, col: -1, niveau: 0, pont: true }); });
+    tvArr(tv.espaces).forEach(function (e, i) { if (e && e.pont && e.pont.W_cm && e.pont.H_cm) cais.push({ label: 'pont ' + (i + 1), els: e.pont.elements || [], L: e.pont.W_cm * 10, H: e.pont.H_cm * 10, P: (e.pont.P_cm || m.P) * 10, main: false, col: -1, niveau: 0, pont: true, sansBas: !!e.pont.sans_bas, sansFond: !!e.pont.sans_fond }); });
     if (m.formes_seules) cais.shift();   // meuble fait uniquement de formes libres : pas de caisson droit principal
     // caissons empilés : colonne et niveau connus -> joues extérieures sur toute la hauteur, joue dessus seulement tout en haut
     var _gapAt = {}; tvArr(tv.espaces).forEach(function (e) { if (e && e.apres_col != null && e.apres_col >= 0) _gapAt[e.apres_col] = e; });   // espace libre à droite de la colonne n
@@ -4249,7 +4249,8 @@ function showApp() {
         var wh = (k[3] - k[1]) * 10 - (k[1] > 0.5 ? t / 2 : 0) - (k[3] < _iWc - 0.5 ? t / 2 : 0), hh = (k[2] - k[0]) * 10 - (k[0] > 0.5 ? t / 2 : 0) - (k[2] < _iHc - 0.5 ? t / 2 : 0);
         if (wh > 5 && hh > 5) { _fdA += wh * hh; _fdP += 2 * (wh + hh); _fdN++; }
       });
-      if (_fdN && HF > 0 && L - 38 > 0) {
+      if (c.sansFond) { notes.push('Fond retiré ' + suf.trim() + ' : non compté.'); }   // pont sans fond (équipe)
+      else if (_fdN && HF > 0 && L - 38 > 0) {
         var _fL = Math.max(0, L - 38);
         pieces.push({ nom: 'Fond' + suf, l: Math.round(HF), w: Math.round(_fL), qte: 1, ch: 'none', cat: 'struct', forme: true, note: _fdN + ' zone' + (_fdN > 1 ? 's' : '') + ' ouverte' + (_fdN > 1 ? 's' : ''), surfM2: Math.max(0, HF * _fL - _fdA) / 1e6, perimM: (2 * (HF + _fL) + _fdP) / 1000, chantM: 0 });
         notes.push('Fond ouvert ' + suf.trim() + ' : ' + _fdN + ' zone' + (_fdN > 1 ? 's' : '') + ' sans fond (' + fmtCm(Math.sqrt(_fdA) / 10) + ' cm de côté équivalent), surface retirée du chiffrage ; découpe comptée sur le contour des ouvertures.');
@@ -4269,7 +4270,7 @@ function showApp() {
       _hautCol += (parseFloat(m.suspendu_cm) || 0) * 10;
       var _plafMm = (parseFloat(m.plafond_cm) || 0) * 10, _dessusMasque = _hautCol >= 2100 || (_plafMm > 0 && _hautCol >= _plafMm - 10);
       (opts.joues || []).filter(function (jk) { if (jk === 'dessus' && !c.pont && _dessusMasque) return false;
-        if (c.pont) return jk === 'dessus' || jk === 'dessous';   // pont : collé aux caissons voisins, seuls le dessus et le dessous se voient
+        if (c.pont) return jk === 'dessus' || (jk === 'dessous' && !c.sansBas);   // pont : collé aux caissons voisins, seuls le dessus et le dessous se voient
         if (jk === 'dessous') return !!c.gapBelow;   // dessous visible : caisson suspendu au-dessus d'un espace libre
         if (/^caisson du dessus/.test(c.label || '')) return true;   // le caisson posé dessus garde ses joues visibles
         if (_hasCols) {
